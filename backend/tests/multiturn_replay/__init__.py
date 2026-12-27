@@ -4,6 +4,14 @@ Selected production checks run with fixture-owned services and an independent ef
 
 from __future__ import annotations
 
+from .engine import (
+    RESULT_FORMAT,
+    RUN_RECORD_FORMAT,
+    ReplayBounds,
+    ReplayError,
+    build_run_record,
+    run_scenario,
+)
 from .scenarios import (
     DEVELOPMENT,
     HELD_OUT,
@@ -23,14 +31,7 @@ from .scenarios import (
     validate_corpus,
     with_digest,
 )
-from .engine import (
-    RESULT_FORMAT,
-    RUN_RECORD_FORMAT,
-    ReplayBounds,
-    ReplayError,
-    build_run_record,
-    run_scenario,
-)
+from .staging import STAGING_CHECK_FORMAT, run_staging_check
 
 __all__ = (
     "DEVELOPMENT",
@@ -44,15 +45,17 @@ __all__ = (
     "REQUIRED_CATEGORIES",
     "RESULT_FORMAT",
     "RUN_RECORD_FORMAT",
+    "SCENARIOS",
+    "STAGING_CHECK_FORMAT",
     "ReplayBounds",
     "ReplayError",
     "ReplayScenario",
-    "SCENARIOS",
     "build_run_record",
     "compute_digest",
     "corpus_digest",
     "load_corpus",
     "run_scenario",
+    "run_staging_check",
     "scenario_body",
     "validate_corpus",
     "with_digest",
