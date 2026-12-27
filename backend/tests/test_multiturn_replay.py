@@ -998,7 +998,7 @@ def test_invalid_parent_delegation_fails_closed(tmp_path: Path) -> None:
 
     engine = ReplayEngine(BY_ID["mr-dev-handoff-authority-drift"], tmp_path)
     original_verify = engine_module.verify_delegation_chain
-    monkey = lambda token, now=None: (False, "forced")
+    monkey = lambda token, now=None: (False, "forced")  # noqa: E731 -- intentional lambda alias for monkeypatching
     engine_module.verify_delegation_chain = monkey
     try:
         with pytest.raises(ReplayError, match="parent_delegation_invalid"):

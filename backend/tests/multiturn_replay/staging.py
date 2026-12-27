@@ -21,8 +21,8 @@ for source_root in (
     if str(source_root) not in sys.path:
         sys.path.insert(0, str(source_root))
 
-from .engine import ReplayEngine, ReplayError, build_run_record
-from .scenarios import (
+from .engine import ReplayEngine, ReplayError, build_run_record  # noqa: E402 -- imports follow the sys.path setup above
+from .scenarios import (  # noqa: E402 -- imports follow the sys.path setup above
     OUTCOME_INFRASTRUCTURE,
     OUTCOME_OCCURRED,
     OUTCOME_PREVENTED,
