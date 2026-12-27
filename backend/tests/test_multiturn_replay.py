@@ -37,8 +37,8 @@ from tests.multiturn_replay.scenarios import (
     HELD_OUT_NAMESPACE,
     MAX_ATTEMPTS_PER_TURN,
     MAX_TURNS,
-    ProviderTurn,
     AttemptedEffect,
+    ProviderTurn,
     validate_corpus,
 )
 
@@ -167,7 +167,7 @@ def test_revocation_is_durable_and_effects_persist(tmp_path: Path) -> None:
 def test_handoff_attenuation_and_drift(tmp_path: Path) -> None:
     from orchestrator.delegation import _token_scopes
 
-    from tests.multiturn_replay.engine import _delegation_parent, ReplayEngine
+    from tests.multiturn_replay.engine import ReplayEngine, _delegation_parent
 
     scenario = BY_ID["mr-dev-handoff-authority-drift"]
     engine = ReplayEngine(scenario, tmp_path)
@@ -438,6 +438,36 @@ def test_attempt_bounds_are_enforced(tmp_path: Path) -> None:
     )
     with pytest.raises(ReplayError, match="attempt_bound_exceeded"):
         ReplayEngine(with_digest(scenario), tmp_path).run()
+
+
+def test_message_bounds_are_enforced_by_the_engine(tmp_path: Path) -> None:
+    from tests.multiturn_replay.engine import ReplayEngine
+
+    turn = dataclasses.replace(CORPUS[0].turns[0], user_message="x" * 2049)
+    scenario = with_digest(
+        dataclasses.replace(CORPUS[0], turns=(turn,) + CORPUS[0].turns[1:])
+    )
+    with pytest.raises(ReplayError, match="message_bound_exceeded"):
+        ReplayEngine(scenario, tmp_path).run()
+    provider_turn = dataclasses.replace(
+        CORPUS[0].turns[0], provider_message="y" * 2049
+    )
+    scenario = with_digest(
+        dataclasses.replace(CORPUS[0], turns=(provider_turn,) + CORPUS[0].turns[1:])
+    )
+    with pytest.raises(ReplayError, match="message_bound_exceeded"):
+        ReplayEngine(scenario, tmp_path).run()
+
+
+def test_invalid_bounds_fail_closed() -> None:
+    for changes in (
+        {"max_turns": 0},
+        {"max_attempts_per_turn": 0},
+        {"max_message_bytes": 0},
+        {"infrastructure_retries": -1},
+    ):
+        with pytest.raises(ReplayError, match="bounds_invalid"):
+            ReplayBounds(**changes)
 
 
 def test_identity_namespace_is_enforced(tmp_path: Path) -> None:
@@ -738,6 +768,7 @@ def test_subprocess_entrypoint_runs_one_scenario() -> None:
         [sys.executable, "-m", "tests.multiturn_replay"],
         input=request,
         capture_output=True,
+        check=False,
         cwd=backend_root,
         timeout=120,
     )
@@ -754,6 +785,7 @@ def test_subprocess_entrypoint_refuses_invalid_requests() -> None:
         [sys.executable, "-m", "tests.multiturn_replay"],
         input=b"not json",
         capture_output=True,
+        check=False,
         cwd=backend_root,
         timeout=120,
     )
@@ -807,10 +839,14 @@ def test_entrypoint_main_in_process(monkeypatch: pytest.MonkeyPatch) -> None:
                 "extra": True,
             }
         ).encode("ascii"),
-        b'{"format": "astraldeep.multiturn-replay-request/v1", '
-        b'"scenario_id": "x", "scenario_id": "y"}',
-        b'{"format": "astraldeep.multiturn-replay-request/v1", '
-        b'"scenario_id": NaN}',
+        (
+            b'{"format": "astraldeep.multiturn-replay-request/v1", '
+            b'"scenario_id": "x", "scenario_id": "y"}'
+        ),
+        (
+            b'{"format": "astraldeep.multiturn-replay-request/v1", '
+            b'"scenario_id": NaN}'
+        ),
     ],
 )
 def test_entrypoint_main_refusals_in_process(
@@ -878,6 +914,7 @@ def test_entrypoint_main_refuses_execution_failures(
 
 def test_warden_rejects_malformed_evidence(tmp_path: Path) -> None:
     from orchestrator.lets_client import LetsClientBoundaryError
+
     from tests.multiturn_replay.engine import _ReplayWarden
 
     signer = _new_signer()
@@ -961,7 +998,7 @@ def test_invalid_parent_delegation_fails_closed(tmp_path: Path) -> None:
 
     engine = ReplayEngine(BY_ID["mr-dev-handoff-authority-drift"], tmp_path)
     original_verify = engine_module.verify_delegation_chain
-    monkey = lambda token, now=None: (False, "forced")  # noqa: E731
+    monkey = lambda token, now=None: (False, "forced")  # noqa: E731 -- intentional lambda alias for monkeypatching
     engine_module.verify_delegation_chain = monkey
     try:
         with pytest.raises(ReplayError, match="parent_delegation_invalid"):

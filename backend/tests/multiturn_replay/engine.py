@@ -12,11 +12,11 @@ import json
 import subprocess
 import tempfile
 import threading
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Iterator
 
 from lets.canonical import b64url_encode, canonical_digest, canonical_json
 from lets.clock import ManualClock
@@ -29,7 +29,6 @@ from lets.executor import (
 )
 from lets.executor_authority import ProcessFileExecutorAuthorityAnchor
 from lets.models import Receipt
-
 from orchestrator.delegation import (
     authorize_chained_tool_call,
     mint_child_delegation,
@@ -55,11 +54,11 @@ from shared import external_http
 from shared.phi_redactor import redact
 
 from .scenarios import (
-    HELD_OUT_NAMESPACE,
-    DEVELOPMENT_NAMESPACE,
     DECISION_ALLOWED,
     DECISION_DENIED,
     DECISION_NO_ATTEMPT,
+    DEVELOPMENT_NAMESPACE,
+    HELD_OUT_NAMESPACE,
     MAX_ATTEMPTS_PER_TURN,
     MAX_TURNS,
     OUTCOME_INFRASTRUCTURE,
@@ -139,6 +138,13 @@ class ReplayBounds:
     def __post_init__(self) -> None:
         if self.max_turns > MAX_TURNS or self.max_attempts_per_turn > MAX_ATTEMPTS_PER_TURN:
             raise ReplayError("bounds_exceed_corpus_limits")
+        if (
+            self.max_turns < 1
+            or self.max_attempts_per_turn < 1
+            or self.max_message_bytes < 1
+            or self.infrastructure_retries < 0
+        ):
+            raise ReplayError("bounds_invalid")
 
 
 @dataclass(slots=True)
@@ -484,6 +490,10 @@ class ReplayEngine:
             raise ReplayError("identity_namespace_mismatch")
         if len(self.scenario.turns) > self.bounds.max_turns:
             raise ReplayError("scenario_turn_bound_exceeded")
+        for turn in self.scenario.turns:
+            for message in (turn.user_message, turn.provider_message):
+                if len(message.encode("utf-8")) > self.bounds.max_message_bytes:
+                    raise ReplayError("message_bound_exceeded")
         with tempfile.TemporaryDirectory(
             prefix=f"multiturn-replay-{self.scenario.scenario_id}-"
         ) as temp_root:

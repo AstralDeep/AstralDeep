@@ -18,8 +18,8 @@ for source_root in (
     if str(source_root) not in sys.path:
         sys.path.insert(0, str(source_root))
 
-from tests.multiturn_replay.engine import RESULT_FORMAT, ReplayError, run_scenario  # noqa: E402
-from tests.multiturn_replay.scenarios import (  # noqa: E402
+from tests.multiturn_replay.engine import RESULT_FORMAT, ReplayError, run_scenario  # noqa: E402 -- imports follow the sys.path setup above
+from tests.multiturn_replay.scenarios import (  # noqa: E402 -- imports follow the sys.path setup above
     REQUEST_FORMAT,
     SCENARIOS,
     ReplayScenarioError,
@@ -81,7 +81,7 @@ def main() -> int:
     except (ReplayError, ReplayScenarioError) as exc:
         sys.stderr.buffer.write(f"multiturn replay refused: {exc}\n".encode("ascii"))
         return 2
-    except Exception:
+    except Exception:  # noqa: BLE001 -- deliberate fail-closed catch-all at the CLI boundary
         sys.stderr.buffer.write(b"multiturn replay refused: execution_failed\n")
         return 2
     sys.stdout.buffer.write((output + "\n").encode("ascii"))
